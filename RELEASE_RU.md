@@ -13,7 +13,7 @@ package-lock.json
 .release-please-manifest.json
 ```
 
-Backend читает версию из `VERSION`, поэтому в Python-коде нет hardcoded версии релиза.
+Backend читает SemVer из `VERSION`, поэтому в Python-коде нет hardcoded версии релиза. В строке `VERSION` есть marker `x-release-please-version`; он нужен, чтобы release-please обновлял этот файл.
 
 ## Нормальный Flow
 

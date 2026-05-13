@@ -53,7 +53,8 @@ MCA Monitor — публичная read-only панель мониторинга
 ## Версионирование И Релизы
 
 - Версия хранится в `VERSION`, `package.json`, `package-lock.json`, `.release-please-manifest.json`.
-- Backend читает версию из `VERSION`. Не хардкодить версию релиза в Python-коде.
+- Backend читает SemVer из `VERSION`. Строка `VERSION` содержит marker `x-release-please-version`, чтобы release-please обновлял файл.
+- Не хардкодить версию релиза в Python-коде.
 - Релизы выпускаются через release-please.
 - Commit messages для release-please: Conventional Commits.
 - Примеры: `feat: add auto update timer`, `fix: handle missing nodejs`, `docs: document legacy migration`.

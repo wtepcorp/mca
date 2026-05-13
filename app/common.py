@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -10,8 +11,9 @@ from typing import Any
 def read_app_version() -> str:
     version_path = Path(__file__).resolve().parents[1] / "VERSION"
     try:
-        version = version_path.read_text(encoding="utf-8").strip()
-        return version or "0.0.0"
+        raw = version_path.read_text(encoding="utf-8")
+        match = re.search(r"\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?", raw)
+        return match.group(0) if match else "0.0.0"
     except Exception:
         return "0.0.0"
 
