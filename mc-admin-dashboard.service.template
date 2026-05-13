@@ -3,12 +3,15 @@
 
 [Unit]
 Description=Minecraft Admin Heatmap Dashboard
-After=network.target
+After=network-online.target
+Wants=network-online.target
 
 [Service]
 Type=simple
 User=__RUN_USER__
 WorkingDirectory=__ADMIN_DASHBOARD_DIR__
+Environment=PYTHONUNBUFFERED=1
+Environment=MC_ADMIN_SERVICE_NAME=__SERVICE_NAME__
 ExecStart=__PYTHON_BIN__ __ADMIN_DASHBOARD_DIR__/bin/mc_admin_dashboard.py --config __ADMIN_DASHBOARD_DIR__/config.json
 Restart=always
 RestartSec=5

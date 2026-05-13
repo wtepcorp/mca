@@ -1,0 +1,14 @@
+# Template only. Recommended: run admin_dashboard/install_auto_update.sh.
+
+[Unit]
+Description=Run Minecraft Admin Dashboard Update Periodically
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=1h
+RandomizedDelaySec=10min
+Persistent=true
+Unit=__SERVICE_NAME__-update.service
+
+[Install]
+WantedBy=timers.target

@@ -1,8 +1,14 @@
 # Beyond Depth Admin Heatmap
 
-Публичная веб-панель для администрирования Minecraft-сервера.
+Публичная read-only веб-панель мониторинга Minecraft-сервера.
 
 Короткая инструкция: `QUICKSTART_RU.md`.
+
+Миграция со старой версии: `MIGRATION_RU.md`.
+
+Автообновление: `AUTO_UPDATE_RU.md`.
+
+Релизы и версионирование: `RELEASE_RU.md`.
 
 ## Самое Важное
 
@@ -38,14 +44,41 @@ sudo admin_dashboard/install_systemd.sh
 
 1. Проверит `python3`.
 2. На Debian поставит `python3` через `apt-get`, если его нет.
-3. Создаст systemd-сервис `mc-admin-dashboard.service`.
-4. Запустит веб-панель.
+3. Если `web/` отсутствует и нужна сборка frontend, поставит `nodejs npm` через `apt-get`.
+4. Создаст или обновит systemd-сервис `mc-admin-dashboard.service`.
+5. Перезапустит веб-панель, если старая версия уже работала.
 
 Открыть:
 
 ```text
 http://<IP_СЕРВЕРА>:8765
 ```
+
+## Установка Из GitHub
+
+Если папки `admin_dashboard` еще нет, из корня сервера:
+
+```bash
+git clone https://github.com/wtepcorp/mca.git admin_dashboard
+sudo admin_dashboard/install_systemd.sh
+```
+
+Если уже лежит старая копия без git, сохрани ее рядом и поставь новую:
+
+```bash
+mv admin_dashboard admin_dashboard.backup.$(date +%Y%m%d-%H%M%S)
+git clone https://github.com/wtepcorp/mca.git admin_dashboard
+sudo admin_dashboard/install_systemd.sh
+```
+
+Если в старой копии были локальные настройки, перенеси только безопасные локальные файлы:
+
+```bash
+cp admin_dashboard.backup.*/config.local.json admin_dashboard/ 2>/dev/null || true
+cp -r admin_dashboard.backup.*/data admin_dashboard/ 2>/dev/null || true
+```
+
+`config.json` лучше не переносить целиком, чтобы не потерять новые настройки. Для локальных отличий используй `config.local.json`.
 
 ## Порты
 
@@ -230,6 +263,67 @@ sudo systemctl stop mc-admin-dashboard.service
 ```bash
 sudo MC_ADMIN_USER=<USER> admin_dashboard/install_systemd.sh
 ```
+
+Повторный запуск `install_systemd.sh` безопасен: service unit будет перезаписан актуальным путем, `systemctl daemon-reload` выполнится, а уже работающая старая версия будет перезапущена.
+
+## Обновление
+
+Из корня сервера:
+
+```bash
+admin_dashboard/update.sh
+```
+
+Что делает скрипт:
+
+1. Проверяет `python3` и на Debian ставит его через `apt-get`, если нужно.
+2. Проверяет `git` и на Debian ставит его через `apt-get`, если нужно.
+3. Делает `git pull --ff-only`, если папка является git-репозиторием.
+4. В режиме `MC_ADMIN_BUILD_FRONTEND=auto` использует готовый `web/`; если `web/` отсутствует, ставит `nodejs npm` и собирает frontend.
+5. Проверяет Python-код через `py_compile`.
+6. Перезапускает `mc-admin-dashboard.service`, если systemd-сервис установлен.
+
+Режимы сборки frontend:
+
+| Значение | Поведение |
+|---|---|
+| `auto` | По умолчанию. Собирать только если нет `web/index.html`. |
+| `always` | Всегда ставить/использовать Node.js и пересобирать frontend. |
+| `never` | Не собирать frontend на сервере, использовать готовый `web/`. |
+
+Локальная проверка после обновления:
+
+```bash
+curl http://127.0.0.1:8765/api/health
+```
+
+## Автообновление
+
+Включить systemd timer:
+
+```bash
+sudo admin_dashboard/install_auto_update.sh
+```
+
+Проверить:
+
+```bash
+systemctl list-timers | grep mc-admin-dashboard
+```
+
+Запустить обновление вручную через timer service:
+
+```bash
+sudo systemctl start mc-admin-dashboard-update.service
+```
+
+Отключить:
+
+```bash
+sudo admin_dashboard/uninstall_auto_update.sh
+```
+
+Подробно: `AUTO_UPDATE_RU.md`.
 
 ## Запуск Без Systemd
 

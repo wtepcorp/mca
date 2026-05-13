@@ -1,0 +1,13 @@
+data/*.json
+data/*.tmp
+bin/__pycache__/
+app/__pycache__/
+node_modules/
+.vite/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.pyc
+config.local.json
+.env
+.env.*

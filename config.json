@@ -9,6 +9,11 @@
   "scan_nice_increment": 5,
   "cache_enabled": true,
   "max_top_types_per_chunk": 8,
+  "history": {
+    "enabled": true,
+    "interval_seconds": 60,
+    "max_points": 10080
+  },
   "auth": {
     "enabled": false,
     "username": "admin",

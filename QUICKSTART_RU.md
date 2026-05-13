@@ -1,6 +1,10 @@
 # Быстрый Запуск
 
-1. Скопируй папку `admin_dashboard` в корень Minecraft-сервера.
+1. Скопируй папку `admin_dashboard` в корень Minecraft-сервера или скачай ее из GitHub:
+
+```bash
+git clone https://github.com/wtepcorp/mca.git admin_dashboard
+```
 
 Должно быть так:
 
@@ -46,6 +50,8 @@ sudo admin_dashboard/install_systemd.sh
 ```
 
 Скрипт сам поставит `python3`, если его нет.
+
+Если готовой папки `web/` нет и frontend нужно собрать на сервере, скрипт поставит `nodejs npm` через `apt-get`.
 
 6. Открой в браузере:
 
@@ -119,3 +125,37 @@ admin_dashboard/run_dashboard.sh
 ```
 
 Этот скрипт тоже попробует поставить `python3`, если его нет.
+
+## Обновление
+
+Из корня сервера:
+
+```bash
+admin_dashboard/update.sh
+```
+
+Скрипт сделает `git pull --ff-only`, пересоберет Vue frontend при наличии `npm`, проверит Python-код и перезапустит systemd-сервис, если он установлен.
+
+По умолчанию Node.js не нужен, если в репозитории уже есть готовая папка `web/`. Для принудительной сборки frontend:
+
+```bash
+MC_ADMIN_BUILD_FRONTEND=always admin_dashboard/update.sh
+```
+
+Если старая панель уже запущена через systemd, повторный запуск установки тоже безопасен:
+
+```bash
+sudo admin_dashboard/install_systemd.sh
+```
+
+## Миграция Со Старой Версии
+
+Если на сервере уже запущена старая админка до Git-репозитория, используй `MIGRATION_RU.md`.
+
+Коротко: переименуй старую папку, склонируй репозиторий как `admin_dashboard`, затем запусти `sudo admin_dashboard/install_systemd.sh`. Скрипт перезапишет systemd unit и мягко перезапустит сервис.
+
+## Автообновление
+
+```bash
+sudo admin_dashboard/install_auto_update.sh
+```

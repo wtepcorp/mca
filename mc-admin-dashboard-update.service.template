@@ -1,0 +1,18 @@
+# Template only. Recommended: run admin_dashboard/install_auto_update.sh.
+
+[Unit]
+Description=Minecraft Admin Dashboard Update
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+WorkingDirectory=__ADMIN_DASHBOARD_DIR__
+Environment=MC_ADMIN_SERVICE_NAME=__SERVICE_NAME__
+Environment=MC_ADMIN_RUN_USER=__RUN_USER__
+Environment=MC_ADMIN_BUILD_FRONTEND=auto
+ExecStart=__ADMIN_DASHBOARD_DIR__/update.sh
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
