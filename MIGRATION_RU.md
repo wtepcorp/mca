@@ -1,112 +1,129 @@
-# Миграция Со Старой Админки
+# Миграция На Новую Админку
 
-Эта инструкция для реального облачного сервера, где старая версия панели уже запущена до появления Git-репозитория.
+Инструкция для облачного сервера, где старая админка уже запущена.
 
-Панель остается публичной read-only админкой. Публично открывается только `8765/tcp`. RCON `25575/tcp` наружу не открывать.
+## Важно
 
-## Что Произойдет
+Публично открыть: `8765/tcp`.
 
-Новый `install_systemd.sh` перезапишет systemd unit `mc-admin-dashboard.service` актуальным путем к новой папке, выполнит `systemctl daemon-reload` и сделает `systemctl restart`. Если старая версия была запущена этим же сервисом, она будет мягко остановлена и заменена новой.
+Не открывать наружу: `25575/tcp` RCON.
 
-Если старая версия была запущена вручную без systemd и уже держит порт `8765`, останови ее вручную перед запуском нового сервиса.
+Админка read-only. История графиков хранится максимум `30` дней в `admin_dashboard/data/history.json`.
 
-## Быстрая Миграция
+## Миграция
 
-1. Подключись к серверу по SSH и перейди в корень Minecraft-сервера:
+1. Перейти в корень Minecraft-сервера:
 
 ```bash
 cd <SERVER_ROOT>
-```
-
-2. Проверь, что это корень сервера:
-
-```bash
 ls server.properties
 ```
 
-3. Посмотри текущий сервис:
+2. Проверить старый сервис:
 
 ```bash
 sudo systemctl status mc-admin-dashboard.service
 ```
 
-4. Переименуй старую папку, не удаляя ее сразу:
+Если старая админка запущена не через systemd и держит `8765`, останови старый процесс вручную.
+
+3. Сохранить старую папку:
 
 ```bash
 mv admin_dashboard admin_dashboard.legacy.$(date +%Y%m%d-%H%M%S)
 ```
 
-5. Если `git` не установлен, поставь его:
+4. Поставить `git`, если его нет:
 
 ```bash
 sudo apt-get update
 sudo apt-get install -y git
 ```
 
-6. Склонируй публичный репозиторий:
+5. Скачать новую админку:
 
 ```bash
 git clone https://github.com/wtepcorp/mca.git admin_dashboard
 ```
 
-7. Если в старой версии были локальные настройки, перенеси только локальный override и data:
+6. Перенести локальные данные, если они были:
 
 ```bash
 cp admin_dashboard.legacy.*/config.local.json admin_dashboard/ 2>/dev/null || true
 cp -r admin_dashboard.legacy.*/data admin_dashboard/ 2>/dev/null || true
 ```
 
-8. Установи и перезапусти сервис:
+Не копируй старый `config.json` целиком.
+
+7. Установить новую админку:
 
 ```bash
 sudo admin_dashboard/install_systemd.sh
 ```
 
-9. Проверь локально:
+`install_systemd.sh` сам:
+
+1. Ставит `python3`, если его нет.
+2. При необходимости ставит `nodejs npm` и собирает frontend.
+3. Создает backup старого systemd unit.
+4. Обновляет `mc-admin-dashboard.service`.
+5. Перезапускает админку.
+6. Включает автообновление по умолчанию.
+
+Если автообновление нужно выключить при установке:
+
+```bash
+sudo MC_ADMIN_AUTO_UPDATE=0 admin_dashboard/install_systemd.sh
+```
+
+## Проверка После Миграции
 
 ```bash
 curl http://127.0.0.1:8765/api/health
+sudo systemctl status mc-admin-dashboard.service
+systemctl list-timers | grep mc-admin-dashboard
 ```
 
-10. Проверь публично в браузере:
+Открыть публично:
 
 ```text
 http://<IP_СЕРВЕРА>:8765
 ```
 
-## Если На Сервере Нет Node.js
-
-Runtime панели не требует Node.js: Python backend отдает готовую папку `web/` из репозитория.
-
-Node.js и npm нужны только если надо собрать frontend прямо на сервере. Скрипты умеют ставить `nodejs` и `npm` через `apt-get`, когда сборка действительно нужна.
-
-Режимы сборки:
+Если используешь `ufw`:
 
 ```bash
-MC_ADMIN_BUILD_FRONTEND=auto sudo admin_dashboard/install_systemd.sh
-MC_ADMIN_BUILD_FRONTEND=always admin_dashboard/update.sh
-MC_ADMIN_BUILD_FRONTEND=never admin_dashboard/update.sh
+sudo ufw allow 8765/tcp
+sudo ufw deny 25575/tcp
 ```
 
-Значения:
+В cloud security group тоже открыть только `8765/tcp` для админки.
 
-| Режим | Поведение |
-|---|---|
-| `auto` | Собрать frontend только если нет `web/index.html`. Это режим по умолчанию. |
-| `always` | Всегда ставить/использовать Node.js и пересобирать frontend. |
-| `never` | Никогда не собирать frontend на сервере, использовать готовый `web/`. |
+## Как Работает Автообновление
 
-Для сборки нужен Node.js `18+`. На Debian скрипты ставят `nodejs npm` через `apt-get`.
+`install_systemd.sh` включает timer `mc-admin-dashboard-update.timer`.
 
-## Автообновление
-
-После успешной миграции можно включить автообновление:
+Timer запускает `mc-admin-dashboard-update.service`, а service выполняет:
 
 ```bash
-sudo admin_dashboard/install_auto_update.sh
+admin_dashboard/update.sh
 ```
 
-По умолчанию timer запускается раз в час с небольшим случайным сдвигом. Он выполняет `admin_dashboard/update.sh`, подтягивает изменения из GitHub, проверяет Python и перезапускает сервис.
+По умолчанию проверка идет через 10 минут после boot и дальше примерно раз в час.
+
+`update.sh` делает:
+
+1. Проверяет `python3` и `git`, ставит через `apt-get`, если нужно.
+2. Делает `git pull --ff-only` из `https://github.com/wtepcorp/mca`.
+3. Если нужно собрать frontend, ставит `nodejs npm`, выполняет `npm ci` и `npm run build`.
+4. Проверяет Python-код через `py_compile`.
+5. Перезапускает `mc-admin-dashboard.service`, только если был скачан новый commit или frontend был пересобран.
+
+Если обновлений нет, сервис не перезапускается.
+
+Если скачивание, сборка или проверка кода падают, сервис не перезапускается на битую версию.
+
+## Команды Обновления
 
 Проверить timer:
 
@@ -114,81 +131,52 @@ sudo admin_dashboard/install_auto_update.sh
 systemctl list-timers | grep mc-admin-dashboard
 ```
 
-Запустить обновление вручную через systemd:
+Запустить update сейчас:
 
 ```bash
 sudo systemctl start mc-admin-dashboard-update.service
 ```
 
-Отключить автообновление:
+Посмотреть лог update:
+
+```bash
+journalctl -u mc-admin-dashboard-update.service -n 100 --no-pager
+```
+
+Выключить автообновление:
 
 ```bash
 sudo admin_dashboard/uninstall_auto_update.sh
 ```
 
-## Ручное Обновление
+## Frontend Build
 
-Из корня сервера:
+По умолчанию `MC_ADMIN_BUILD_FRONTEND=auto`: Node.js не нужен, если в репозитории уже есть готовый `web/`.
 
-```bash
-admin_dashboard/update.sh
-```
-
-Если нужна принудительная пересборка frontend на сервере:
+Принудительно собрать frontend на сервере:
 
 ```bash
 MC_ADMIN_BUILD_FRONTEND=always admin_dashboard/update.sh
 ```
 
-Если нужно обновлять только готовый `web/` из репозитория без Node.js:
+Запретить сборку на сервере:
 
 ```bash
 MC_ADMIN_BUILD_FRONTEND=never admin_dashboard/update.sh
 ```
 
-## Порты И Безопасность
-
-Открыть публично:
-
-```text
-8765/tcp
-```
-
-Не открывать публично:
-
-```text
-25575/tcp
-```
-
-RCON должен быть доступен только локально через `127.0.0.1`. Пароль RCON хранится в `server.properties`, а не в публичном репозитории.
-
 ## Откат
-
-Если новая версия не стартует:
-
-1. Посмотри логи:
 
 ```bash
 journalctl -u mc-admin-dashboard.service -n 200 --no-pager
-```
-
-2. Останови сервис:
-
-```bash
 sudo systemctl stop mc-admin-dashboard.service
-```
-
-3. Верни старую папку:
-
-```bash
 mv admin_dashboard admin_dashboard.failed.$(date +%Y%m%d-%H%M%S)
 mv admin_dashboard.legacy.* admin_dashboard
-```
-
-4. Если в старой папке был свой `install_systemd.sh`, запусти его:
-
-```bash
 sudo admin_dashboard/install_systemd.sh
 ```
 
-При установке новой версии старый service unit сохраняется рядом как `/etc/systemd/system/mc-admin-dashboard.service.bak.<timestamp>`.
+Backup systemd unit сохраняется как:
+
+```text
+/etc/systemd/system/mc-admin-dashboard.service.bak.<timestamp>
+```

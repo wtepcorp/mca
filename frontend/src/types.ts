@@ -95,5 +95,6 @@ export interface HistoryResponse {
   points: HistoryPoint[]
   updated_at: string
   interval_seconds: number
+  retention_days: number
   max_points: number
 }

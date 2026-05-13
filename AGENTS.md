@@ -24,7 +24,7 @@ MCA Monitor — публичная read-only панель мониторинга
 - Production static output: `web/`. Эта папка коммитится, чтобы сервер мог работать без Node.js.
 - Легкие API: `/api/summary`, `/api/history`, `/api/health`.
 - Тяжелый API heatmap: `/api/map`. Не грузить полный массив chunks на каждой странице.
-- История хранится локально в `data/history.json` и не коммитится.
+- История хранится локально в `data/history.json`, не коммитится и должна храниться не дольше 30 дней.
 - Local overrides должны идти в `config.local.json`, он не коммитится.
 
 ## UI/UX Правила
@@ -40,12 +40,15 @@ MCA Monitor — публичная read-only панель мониторинга
 - Основная установка: `sudo admin_dashboard/install_systemd.sh`.
 - Миграция со старой версии: см. `MIGRATION_RU.md`.
 - Ручное обновление: `admin_dashboard/update.sh`.
-- Автообновление: `sudo admin_dashboard/install_auto_update.sh`.
+- Автообновление включается по умолчанию внутри `sudo admin_dashboard/install_systemd.sh` для git clone.
+- Ручная переустановка timer: `sudo admin_dashboard/install_auto_update.sh`.
 - Отключение автообновления: `sudo admin_dashboard/uninstall_auto_update.sh`.
 - `install_systemd.sh` должен быть идемпотентным: повторный запуск обновляет unit, делает `daemon-reload` и перезапускает сервис.
-- `update.sh` должен быть безопасным для публичного сервера: `git pull --ff-only`, проверка Python, опциональная frontend-сборка, restart сервиса.
+- `update.sh` должен быть безопасным для публичного сервера: `git pull --ff-only`, проверка Python, опциональная frontend-сборка, restart сервиса только после реально установленного обновления или frontend rebuild.
 - Если `nodejs/npm` отсутствуют, скрипты ставят их через `apt-get` только когда frontend build действительно нужен.
 - По умолчанию `MC_ADMIN_BUILD_FRONTEND=auto`: использовать готовый `web/`, а собирать только если `web/index.html` отсутствует.
+- Auto-update обязан сам проверять GitHub, скачивать изменения, устанавливать их, проверять код и перезапускать админку без ручных действий.
+- Если обновлений нет, auto-update не должен перезапускать сервис без необходимости.
 
 ## Версионирование И Релизы
 
@@ -54,8 +57,11 @@ MCA Monitor — публичная read-only панель мониторинга
 - Релизы выпускаются через release-please.
 - Commit messages для release-please: Conventional Commits.
 - Примеры: `feat: add auto update timer`, `fix: handle missing nodejs`, `docs: document legacy migration`.
-- Push в `main` запускает CI и release-please workflow.
-- Release PR от release-please обновляет changelog, version files и создает GitHub Release после merge.
+- Нормальный flow: создать рабочую ветку, открыть обычный PR, дождаться CI, merge PR в `main`.
+- После merge обычного PR в `main` запускается release-please и открывает или обновляет release PR.
+- Release PR от release-please обновляет `CHANGELOG.md`, `VERSION`, `package.json`, `package-lock.json` и `.release-please-manifest.json`.
+- Только merge release PR должен создавать новый GitHub Release и tag вида `v0.2.1`.
+- Если обычный PR содержит только `docs:` commit, release-please может сделать patch/minor release согласно своей стратегии; это допустимо для проверки release-flow.
 
 ## Проверки Перед Commit/Push
 

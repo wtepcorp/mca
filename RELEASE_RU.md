@@ -15,9 +15,15 @@ package-lock.json
 
 Backend читает версию из `VERSION`, поэтому в Python-коде нет hardcoded версии релиза.
 
-## Как Выпускать Релиз
+## Нормальный Flow
 
-1. Делай изменения через обычные commit messages в стиле Conventional Commits:
+1. Создай рабочую ветку от `main`:
+
+```bash
+git switch -c docs/example-change
+```
+
+2. Сделай изменение и commit в стиле Conventional Commits:
 
 ```text
 feat: add auto update timer
@@ -25,11 +31,44 @@ fix: handle missing nodejs on Debian
 docs: document legacy migration
 ```
 
-2. Push в `main` запускает `.github/workflows/release-please.yml`.
+3. Push ветки и открой обычный PR в `main`.
 
-3. release-please создаст или обновит release PR.
+4. Дождись CI и merge обычного PR.
 
-4. После merge release PR будет создан GitHub Release и tag вида `v0.2.1`.
+5. После merge в `main` запускается `.github/workflows/release-please.yml`.
+
+6. release-please создаст или обновит release PR.
+
+7. Release PR обновляет:
+
+```text
+CHANGELOG.md
+VERSION
+package.json
+package-lock.json
+.release-please-manifest.json
+```
+
+8. После merge release PR будет создан GitHub Release и tag вида `v0.2.1`.
+
+## Важные Правила
+
+- Не выпускать обычные feature/docs/fix изменения прямым push в `main`, если нужно проверить полный PR flow.
+- Не править версию вручную в обычном PR. Версию меняет release-please release PR.
+- Для релизных изменений использовать Conventional Commits: `feat:`, `fix:`, `docs:`, `chore:`.
+- `docs:` изменения тоже могут попасть в release PR, если release-please считает их user-facing изменением.
+- Первый базовый релиз `v0.2.0` был создан вручную; следующие релизы должны идти через release PR.
+
+## Проверка Release PR
+
+После merge обычного PR проверь:
+
+```bash
+gh pr list --repo wtepcorp/mca --state open
+gh run list --repo wtepcorp/mca --branch main --limit 5
+```
+
+Ожидаемо: CI успешен, release-please workflow успешен, открыт PR с названием вида `chore(main): release 0.2.1`.
 
 ## CI
 

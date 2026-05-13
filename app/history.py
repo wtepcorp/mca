@@ -17,6 +17,8 @@ class HistoryStore:
         loaded = read_json(self.path, {"version": 1, "points": []})
         self.points: list[dict[str, Any]] = list(loaded.get("points") or [])
         self.last_epoch = self._last_epoch()
+        if self._prune_points(time.time()):
+            self._write()
 
     def _last_epoch(self) -> float:
         if not self.points:
@@ -29,17 +31,17 @@ class HistoryStore:
     def append(self, live: dict[str, Any], snapshot: dict[str, Any], system: dict[str, Any], service: dict[str, Any] | None = None) -> None:
         if not self.config.get("enabled", True):
             return
-        interval = max(10, int(self.config.get("interval_seconds", 60) or 60))
+        interval = self.interval_seconds()
         now = time.time()
         with self.lock:
+            changed = self._prune_points(now)
             if now - self.last_epoch < interval:
+                if changed:
+                    self._write()
                 return
             self.points.append(self.build_point(now, live, snapshot, system, service or {}))
-            max_points = max(60, int(self.config.get("max_points", 10080) or 10080))
-            if len(self.points) > max_points:
-                self.points = self.points[-max_points:]
-            self.last_epoch = now
-            atomic_write_json(self.path, {"version": 1, "updated_at": utc_now(), "points": self.points})
+            self._prune_points(now)
+            self._write()
 
     def build_point(self, epoch: float, live: dict[str, Any], snapshot: dict[str, Any], system: dict[str, Any], service: dict[str, Any]) -> dict[str, Any]:
         tps = live.get("tps") or {}
@@ -87,8 +89,9 @@ class HistoryStore:
             return {
                 "version": 1,
                 "updated_at": utc_now(),
-                "interval_seconds": int(self.config.get("interval_seconds", 60) or 60),
-                "max_points": int(self.config.get("max_points", 10080) or 10080),
+                "interval_seconds": self.interval_seconds(),
+                "retention_days": self.retention_days(),
+                "max_points": self.max_points(),
                 "points": points,
             }
 
@@ -97,5 +100,46 @@ class HistoryStore:
             return {
                 "points": len(self.points),
                 "latest": self.points[-1] if self.points else None,
-                "interval_seconds": int(self.config.get("interval_seconds", 60) or 60),
+                "interval_seconds": self.interval_seconds(),
+                "retention_days": self.retention_days(),
+                "max_points": self.max_points(),
             }
+
+    def interval_seconds(self) -> int:
+        return max(10, int(self.config.get("interval_seconds", 60) or 60))
+
+    def retention_days(self) -> int:
+        configured = int(self.config.get("retention_days", 30) or 30)
+        return min(30, max(1, configured))
+
+    def max_points(self) -> int:
+        return max(60, int(self.config.get("max_points", 43200) or 43200))
+
+    @staticmethod
+    def _point_epoch(point: dict[str, Any]) -> float:
+        try:
+            return float(point.get("epoch", 0) or 0)
+        except Exception:
+            return 0.0
+
+    def _prune_points(self, now: float) -> bool:
+        original_count = len(self.points)
+        cutoff = now - self.retention_days() * 86400
+        points = [point for point in self.points if self._point_epoch(point) >= cutoff]
+        max_points = self.max_points()
+        if len(points) > max_points:
+            points = points[-max_points:]
+        changed = len(points) != original_count
+        self.points = points
+        self.last_epoch = self._last_epoch()
+        return changed
+
+    def _write(self) -> None:
+        atomic_write_json(self.path, {
+            "version": 1,
+            "updated_at": utc_now(),
+            "interval_seconds": self.interval_seconds(),
+            "retention_days": self.retention_days(),
+            "max_points": self.max_points(),
+            "points": self.points,
+        })

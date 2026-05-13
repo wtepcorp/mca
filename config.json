@@ -12,7 +12,8 @@
   "history": {
     "enabled": true,
     "interval_seconds": 60,
-    "max_points": 10080
+    "retention_days": 30,
+    "max_points": 43200
   },
   "auth": {
     "enabled": false,

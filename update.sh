@@ -4,7 +4,10 @@ set -eu
 SERVICE_NAME="${MC_ADMIN_SERVICE_NAME:-mc-admin-dashboard}"
 RUN_USER="${MC_ADMIN_RUN_USER:-${SUDO_USER:-}}"
 BUILD_FRONTEND="${MC_ADMIN_BUILD_FRONTEND:-auto}"
+FORCE_RESTART="${MC_ADMIN_FORCE_RESTART:-0}"
 SCRIPT_DIR=$(CDPATH= cd "$(dirname "$0")" && pwd)
+UPDATED=0
+BUILT_FRONTEND=0
 
 install_apt_packages() {
   if ! command -v apt-get >/dev/null 2>&1; then
@@ -75,7 +78,15 @@ pull_repo() {
   fi
 
   install_git
+  before=$(run_repo_cmd git rev-parse HEAD 2>/dev/null || printf '')
   run_repo_cmd git pull --ff-only
+  after=$(run_repo_cmd git rev-parse HEAD 2>/dev/null || printf '')
+  if [ -n "$before" ] && [ -n "$after" ] && [ "$before" != "$after" ]; then
+    UPDATED=1
+    printf '%s\n' "Repository updated: $before -> $after"
+  else
+    printf '%s\n' "Repository already up to date."
+  fi
 }
 
 should_build_frontend() {
@@ -104,6 +115,14 @@ build_frontend() {
     run_repo_cmd npm install
   fi
   run_repo_cmd npm run build
+  BUILT_FRONTEND=1
+}
+
+should_restart_service() {
+  case "$FORCE_RESTART" in
+    1|true|yes|always) return 0 ;;
+  esac
+  [ "$UPDATED" = "1" ] || [ "$BUILT_FRONTEND" = "1" ]
 }
 
 restart_service() {
@@ -135,6 +154,10 @@ pull_repo
 build_frontend
 
 python3 -m py_compile bin/mc_admin_dashboard.py app/*.py
-restart_service
+if should_restart_service; then
+  restart_service
+else
+  printf '%s\n' "No update installed and frontend was not rebuilt; service restart skipped."
+fi
 
 printf '%s\n' "Update finished. Local health check: curl http://127.0.0.1:8765/api/health"

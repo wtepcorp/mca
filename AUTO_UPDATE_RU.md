@@ -1,8 +1,12 @@
 # Автообновление
 
-Автообновление сделано через systemd timer. Оно подходит для публичного GitHub-репозитория и уже запущенной панели на сервере.
+Автообновление сделано через systemd timer. Оно само проверяет публичный GitHub-репозиторий, скачивает изменения, устанавливает их, проверяет код и перезапускает админку.
 
 ## Установка
+
+Обычно отдельная установка не нужна: `sudo admin_dashboard/install_systemd.sh` включает auto-update timer автоматически.
+
+Если timer нужно переустановить вручную:
 
 Из корня Minecraft-сервера:
 
@@ -35,7 +39,11 @@ Persistent=true
 3. `git pull --ff-only` из текущего публичного репозитория.
 4. Сборку frontend только если она нужна по `MC_ADMIN_BUILD_FRONTEND`.
 5. Проверку Python через `py_compile`.
-6. Перезапуск `mc-admin-dashboard.service`.
+6. Перезапуск `mc-admin-dashboard.service`, только если был скачан новый commit или frontend был пересобран.
+
+Если новых commit нет и frontend не пересобирался, service restart пропускается.
+
+Если `git pull --ff-only`, frontend build или `py_compile` завершается ошибкой, новая версия не устанавливается до конца и сервис не перезапускается на битое состояние.
 
 ## Node.js И Frontend Build
 
@@ -77,6 +85,12 @@ sudo systemctl start mc-admin-dashboard-update.service
 
 ```bash
 journalctl -u mc-admin-dashboard-update.service -n 200 --no-pager
+```
+
+Принудительно перезапустить сервис даже без нового commit:
+
+```bash
+MC_ADMIN_FORCE_RESTART=1 admin_dashboard/update.sh
 ```
 
 Отключить автообновление:

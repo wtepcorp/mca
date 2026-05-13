@@ -47,6 +47,7 @@ sudo admin_dashboard/install_systemd.sh
 3. Если `web/` отсутствует и нужна сборка frontend, поставит `nodejs npm` через `apt-get`.
 4. Создаст или обновит systemd-сервис `mc-admin-dashboard.service`.
 5. Перезапустит веб-панель, если старая версия уже работала.
+6. Включит systemd timer автообновления.
 
 Открыть:
 
@@ -211,6 +212,11 @@ admin_dashboard/config.json
   "bind_port": 8765,
   "world_scan_interval_seconds": 300,
   "rcon_interval_seconds": 15,
+  "history": {
+    "interval_seconds": 60,
+    "retention_days": 30,
+    "max_points": 43200
+  },
   "rcon": {
     "host": "127.0.0.1",
     "read_from_server_properties": true
@@ -281,7 +287,9 @@ admin_dashboard/update.sh
 3. Делает `git pull --ff-only`, если папка является git-репозиторием.
 4. В режиме `MC_ADMIN_BUILD_FRONTEND=auto` использует готовый `web/`; если `web/` отсутствует, ставит `nodejs npm` и собирает frontend.
 5. Проверяет Python-код через `py_compile`.
-6. Перезапускает `mc-admin-dashboard.service`, если systemd-сервис установлен.
+6. Перезапускает `mc-admin-dashboard.service`, только если был скачан новый commit или frontend был пересобран.
+
+Если обновлений нет, `update.sh` ничего не устанавливает и не перезапускает работающую админку.
 
 Режимы сборки frontend:
 
@@ -299,11 +307,9 @@ curl http://127.0.0.1:8765/api/health
 
 ## Автообновление
 
-Включить systemd timer:
+`install_systemd.sh` включает systemd timer автоматически.
 
-```bash
-sudo admin_dashboard/install_auto_update.sh
-```
+Timer сам проверяет GitHub, скачивает новые commits, устанавливает их, проверяет backend/frontend и перезапускает админку после успешного обновления.
 
 Проверить:
 
@@ -324,6 +330,12 @@ sudo admin_dashboard/uninstall_auto_update.sh
 ```
 
 Подробно: `AUTO_UPDATE_RU.md`.
+
+Если нужно установить сервис без автообновления:
+
+```bash
+sudo MC_ADMIN_AUTO_UPDATE=0 admin_dashboard/install_systemd.sh
+```
 
 ## Запуск Без Systemd
 
@@ -350,8 +362,11 @@ admin_dashboard/run_dashboard.sh
 |---|---:|
 | Heatmap мира | раз в 5 минут |
 | TPS/онлайн/позиции | раз в 15 секунд |
+| History графиков | запись раз в 60 секунд, хранение максимум 30 дней |
 
 Не ставить scan ниже `60` секунд на SATA SSD без необходимости.
+
+`history.retention_days` принудительно ограничен максимумом `30`, даже если в config поставить больше. `max_points` остается вторичным защитным лимитом размера файла.
 
 ## Нагрузка
 

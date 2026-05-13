@@ -80,7 +80,8 @@ def default_config(server_root: Path) -> dict[str, Any]:
         "history": {
             "enabled": True,
             "interval_seconds": 60,
-            "max_points": 10080,
+            "retention_days": 30,
+            "max_points": 43200,
         },
         "auth": {
             "enabled": False,
