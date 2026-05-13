@@ -1,0 +1,27 @@
+{
+  "server_root": "..",
+  "world_name": "world_beyond_depth",
+  "bind_host": "0.0.0.0",
+  "bind_port": 8765,
+  "world_scan_interval_seconds": 300,
+  "rcon_interval_seconds": 15,
+  "scan_pause_seconds": 0.01,
+  "scan_nice_increment": 5,
+  "cache_enabled": true,
+  "max_top_types_per_chunk": 8,
+  "auth": {
+    "enabled": false,
+    "username": "admin",
+    "password": null
+  },
+  "rcon": {
+    "enabled": true,
+    "host": "127.0.0.1",
+    "port": null,
+    "password": null,
+    "read_from_server_properties": true,
+    "timeout_seconds": 3,
+    "tps_commands": ["forge tps", "spark tps"],
+    "fetch_player_positions": true
+  }
+}
