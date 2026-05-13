@@ -4,6 +4,7 @@ set -eu
 SERVICE_NAME="${MC_ADMIN_SERVICE_NAME:-mc-admin-dashboard}"
 RUN_USER="${MC_ADMIN_USER:-${SUDO_USER:-$(id -un)}}"
 BUILD_FRONTEND="${MC_ADMIN_BUILD_FRONTEND:-auto}"
+AUTO_UPDATE="${MC_ADMIN_AUTO_UPDATE:-1}"
 ADMIN_DIR=$(CDPATH= cd "$(dirname "$0")" && pwd)
 SERVICE_FILE="/etc/systemd/system/${SERVICE_NAME}.service"
 
@@ -81,6 +82,14 @@ build_frontend() {
   run_as_service_user npm run build
 }
 
+should_enable_auto_update() {
+  case "$AUTO_UPDATE" in
+    1|true|yes|always|auto|"") return 0 ;;
+    0|false|no|never) return 1 ;;
+    *) printf '%s\n' "Unknown MC_ADMIN_AUTO_UPDATE=$AUTO_UPDATE. Use 1 or 0."; exit 1 ;;
+  esac
+}
+
 if ! command -v python3 >/dev/null 2>&1; then
   install_apt_packages python3
 fi
@@ -126,8 +135,18 @@ systemctl enable "$SERVICE_NAME.service"
 systemctl restart "$SERVICE_NAME.service"
 systemctl status "$SERVICE_NAME.service" --no-pager
 
+if should_enable_auto_update; then
+  if [ -d "$ADMIN_DIR/.git" ]; then
+    MC_ADMIN_SERVICE_NAME="$SERVICE_NAME" MC_ADMIN_USER="$RUN_USER" MC_ADMIN_BUILD_FRONTEND="$BUILD_FRONTEND" "$ADMIN_DIR/install_auto_update.sh"
+  else
+    printf '%s\n' "Auto-update was not enabled because $ADMIN_DIR is not a git clone. Install via: git clone https://github.com/wtepcorp/mca.git admin_dashboard"
+  fi
+else
+  printf '%s\n' "Auto-update disabled by MC_ADMIN_AUTO_UPDATE=$AUTO_UPDATE"
+fi
+
 printf '\n%s\n' "Installed $SERVICE_FILE"
 printf '%s\n' "Dashboard directory: $ADMIN_DIR"
 printf '%s\n' "Run user: $RUN_USER"
 printf '%s\n' "Public URL: http://<SERVER_IP>:8765"
-printf '%s\n' "Optional auto-update: sudo $ADMIN_DIR/install_auto_update.sh"
+printf '%s\n' "Auto-update default: enabled for git clones; set MC_ADMIN_AUTO_UPDATE=0 to disable"

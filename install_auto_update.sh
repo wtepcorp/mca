@@ -21,6 +21,11 @@ if [ ! -f "$ADMIN_DIR/update.sh" ]; then
   exit 1
 fi
 
+if [ ! -d "$ADMIN_DIR/.git" ]; then
+  printf '%s\n' "Auto-update requires a git clone. Install with: git clone https://github.com/wtepcorp/mca.git admin_dashboard"
+  exit 1
+fi
+
 if [ ! -f "/etc/systemd/system/${SERVICE_NAME}.service" ]; then
   printf '%s\n' "${SERVICE_NAME}.service is not installed yet. Run: sudo $ADMIN_DIR/install_systemd.sh"
   exit 1

@@ -53,6 +53,8 @@ sudo admin_dashboard/install_systemd.sh
 
 Если готовой папки `web/` нет и frontend нужно собрать на сервере, скрипт поставит `nodejs npm` через `apt-get`.
 
+Автообновление включается сразу, отдельный запуск `install_auto_update.sh` не нужен.
+
 6. Открой в браузере:
 
 ```text
@@ -134,7 +136,7 @@ admin_dashboard/run_dashboard.sh
 admin_dashboard/update.sh
 ```
 
-Скрипт сделает `git pull --ff-only`, пересоберет Vue frontend при наличии `npm`, проверит Python-код и перезапустит systemd-сервис, если он установлен.
+Скрипт сделает `git pull --ff-only`, при необходимости соберет frontend, проверит Python-код и перезапустит systemd-сервис только если обновление реально установлено.
 
 По умолчанию Node.js не нужен, если в репозитории уже есть готовая папка `web/`. Для принудительной сборки frontend:
 
@@ -152,10 +154,10 @@ sudo admin_dashboard/install_systemd.sh
 
 Если на сервере уже запущена старая админка до Git-репозитория, используй `MIGRATION_RU.md`.
 
-Коротко: переименуй старую папку, склонируй репозиторий как `admin_dashboard`, затем запусти `sudo admin_dashboard/install_systemd.sh`. Скрипт перезапишет systemd unit и мягко перезапустит сервис.
+Коротко: переименуй старую папку, склонируй репозиторий как `admin_dashboard`, затем запусти `sudo admin_dashboard/install_systemd.sh`. Скрипт перезапишет systemd unit, мягко перезапустит сервис и включит auto-update timer.
 
 ## Автообновление
 
 ```bash
-sudo admin_dashboard/install_auto_update.sh
+systemctl list-timers | grep mc-admin-dashboard
 ```

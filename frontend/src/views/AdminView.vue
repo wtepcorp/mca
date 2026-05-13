@@ -52,7 +52,7 @@ const serviceItems = computed(() => [
   { label: 'App', value: `${summary.value?.app?.name ?? '—'} ${summary.value?.app?.version ?? ''}`, description: 'Статические файлы отдаются Python backend.' },
   { label: 'Served at', value: ageText(summary.value?.served_at), description: summary.value?.served_at ?? '' },
   { label: 'Generated at', value: ageText(summary.value?.generated_at), description: 'Время последнего snapshot scan.' },
-  { label: 'History interval', value: `${fmt(summary.value?.history?.interval_seconds)} s`, description: 'Частота записи истории.' },
+  { label: 'History retention', value: `${fmt(summary.value?.history?.retention_days)} дней`, description: `Интервал ${fmt(summary.value?.history?.interval_seconds)} s, лимит ${fmt(summary.value?.history?.max_points)} точек.` },
   { label: 'Java process', value: summary.value?.system?.minecraft_process?.pid ? `pid ${summary.value.system.minecraft_process.pid}` : 'не найден', description: `RSS ${fmt(summary.value?.system?.minecraft_process?.rss_gb, 2)} GB, threads ${fmt(summary.value?.system?.minecraft_process?.threads)}` },
 ])
 const endpoints = [
